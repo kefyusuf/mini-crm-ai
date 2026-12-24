@@ -1,40 +1,40 @@
 # Analysis provider
 
-## Offline default and opt-in
+`ANALYSIS_PROVIDER` selects the provider that analyzes tickets.
 
-`ANALYSIS_PROVIDER=fake` is the default. It never uses a network or model and returns a clearly synthetic result. Existing completed records without provenance remain classified as synthetic; pending, processing and failed analyses report null provenance. There is no automatic fallback from external failure to fabricated success.
+| Value | Behavior |
+| --- | --- |
+| `fake` (default) | Returns a fixed result marked as synthetic. Makes no network request |
+| `openai` | Calls the OpenAI Responses API |
 
-The optional `openai` provider uses the Responses API with strict JSON schema, `store=false`, no tools, no redirects, a 3-second connection timeout and a 12-second total timeout. The worker job timeout is 20 seconds, supervisor timeout 30 seconds and Redis retry interval 90 seconds. Reference: [OpenAI structured outputs](https://developers.openai.com/api/docs/guides/structured-outputs).
+A failed OpenAI request never falls back to a fake result.
 
-Enable it only in an isolated environment using synthetic fixtures:
+## Enabling OpenAI
+
+Use this provider with synthetic tickets only. Set these variables for both the application and the worker, then restart the worker:
 
 ```dotenv
 ANALYSIS_PROVIDER=openai
 ANALYSIS_EXTERNAL_ENABLED=true
 ANALYSIS_SYNTHETIC_INPUTS_CONFIRMED=true
-OPENAI_API_KEY=<local secret; never commit>
-ANALYSIS_MODEL=<explicitly reviewed Responses-compatible model>
+OPENAI_API_KEY=<your key>
+ANALYSIS_MODEL=<model name>
 ANALYSIS_DAILY_LIMIT=10
 ```
 
-The demo Compose stack intentionally supplies none of these opt-ins. Pass them through a separately reviewed local override to both app and worker. Restart workers when changing provider configuration. The live service has not been tested; the automated tests use `Http::fake`.
+The automated tests use fake HTTP responses. The provider has not been tested against the live service.
 
-## Data and output
+## Data sent
 
-Only ticket subject (160 characters) and description (2,000 characters) are transmitted. Customer/user models, notes and credentials are excluded. Email and telephone-like sequences are replaced. Pattern redaction **does not establish that arbitrary free text is safe**; only author-confirmed synthetic ticket content is permitted. Text is treated as untrusted data, with no tool execution or automatic ticket mutation.
+Only the ticket subject (first 160 characters) and description (first 2,000 characters) are sent. Email addresses and phone-like numbers are replaced, but this does not make arbitrary text safe to share.
 
-Output is an object containing a nonempty summary of at most 600 characters and allowlisted category/priority. Refusal, incomplete output, extra fields, invalid JSON and bodies above 32 KiB are rejected. Provenance records synthetic/model classification, provider, configured model, prompt revision and reported token counts. Historical synthetic rows are preserved.
+## Results
 
-## Cost and failure behavior
+The response must contain a summary of 1 to 600 characters, a known category and a known priority. Refused, incomplete or invalid responses fail the analysis. Completed results record the provider, model, prompt revision and token counts.
 
-Each external attempt reserves one counter entry atomically in the shared cache. The configured daily limit is clamped to 0–10 calls, with at most 400 output tokens per call and bounded input. This is an application limit, **not a billing guarantee**; clearing Redis, separate installations, provider pricing or other API clients can invalidate a monetary expectation. Configure provider-side limits manually before any separately approved live smoke.
+## Limits and failures
 
-There is one HTTP attempt. Network/HTTP errors, 429, refusal and invalid output are terminal for that analysis; no automatic paid retry. Upstream exception content is discarded before reaching Laravel/Horizon failed-job logs. An expired in-flight call cannot write a late result, but the provider may still bill it. Successful token counts are recorded only if the processing claim still holds; failed/expired uncertain calls have unknown cost and must be checked in the provider console. No external exactly-once execution or exact cost accounting is claimed.
-
-## Logical request identity
-
-`POST /api/tickets/{ticket}/analyses` accepts an optional UUID `request_key`. The browser sends a new UUID for each explicit analysis action and does not automatically resubmit uncertain POSTs. API clients retrying the same intent must reuse the UUID.
-
-Identity is scoped to authenticated operator + ticket + UUID, retained for the lifetime of the analysis row. A repeat returns that record even after completion/failure and never enqueues new work. A different UUID while another analysis is active returns 409; look up the active status first. A deliberately new UUID after termination starts a new request. Legacy clients without a UUID retain active-only deduplication. The unique active-ticket database constraint and PostgreSQL ticket-row lock remain in force.
-
-The additive migration introduces nullable `request_key` and `provenance`. Roll back application code before considering migration rollback, because dropping identity history loses replay protection.
+- The connection times out after 3 seconds and the request after 12 seconds.
+- Each analysis makes one request. Failures are not retried, which avoids paying twice.
+- `ANALYSIS_DAILY_LIMIT` accepts 0 to 10 calls per day. Each response is limited to 400 output tokens.
+- The daily counter is kept in the cache and resets if the cache is cleared. Set a spending limit in your OpenAI account as well.
