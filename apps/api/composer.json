@@ -2,7 +2,7 @@
     "$schema": "https://getcomposer.org/schema.json",
     "name": "mini-crm-ai-ops/api",
     "type": "project",
-    "description": "Laravel REST API for the Mini CRM AI Ops learning project",
+    "description": "Laravel REST API for the Mini CRM AI Ops",
     "keywords": [
         "laravel",
         "framework"

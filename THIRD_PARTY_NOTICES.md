@@ -30,11 +30,4 @@ SOFTWARE.
 
 ## Dependency licenses
 
-`apps/api/composer.lock` and `apps/web/package-lock.json` identify installed dependency versions and their declared licenses. [The audit inventory](docs/dependency-licenses.json) records 114 Composer packages (including development dependencies) and 124 npm package entries (including optional platform packages) from the committed lockfiles on 2026-12-23.
-
-- Composer declarations include MIT, BSD-3-Clause, Apache-2.0 and upstream multi-license alternatives.
-- npm declarations include MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause, ISC, 0BSD and MPL-2.0.
-- These declarations belong to the upstream packages. The project MIT license does not replace them, and the inventory is not a substitute for each package's license text or notices.
-- No `vendor/`, `node_modules/`, compiled distribution, database export or copied third-party binary is tracked in this repository. Installers retrieve packages under their upstream terms. Preserve their notices if distributing installed dependencies, compiled bundles or container images.
-- PostgreSQL, Redis and Nginx are external container dependencies with their own upstream licenses; they are not relicensed under this project's MIT license.
-
+Installed dependencies and their declared licenses are listed in `apps/api/composer.lock` and `apps/web/package-lock.json`. They remain under their upstream licenses, as do the PostgreSQL, Redis and Nginx container images. Keep their notices when you distribute compiled bundles or container images.

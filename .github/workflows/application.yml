@@ -57,7 +57,6 @@ jobs:
       - id: composer-cache
         run: echo "path=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
-        if: runner.environment == 'github-hosted'
         with:
           path: ${{ steps.composer-cache.outputs.path }}
           key: composer-${{ runner.os }}-${{ hashFiles('apps/api/composer.lock') }}
@@ -82,8 +81,7 @@ jobs:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '24.22.0'
-          cache: ${{ runner.environment == 'github-hosted' && 'npm' || '' }}
-          package-manager-cache: false
+          cache: npm
           cache-dependency-path: apps/web/package-lock.json
       - run: npm ci --ignore-scripts
       - run: npm audit
@@ -104,7 +102,7 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with: {persist-credentials: false}
-      - name: Isolated authenticated demo and restore drill
+      - name: Test the full application in Docker
         run: python3 tests/demo/verify_demo.py
   result:
     name: Application result
