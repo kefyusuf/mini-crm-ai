@@ -1,0 +1,97 @@
+# Disposable, loopback-only demo environment; independent of compose.yaml.
+name: mini-crm-ai-demo
+x-app: &app
+  image: mini-crm-ai-demo-app:local
+  build:
+    context: .
+    dockerfile: infra/demo/Dockerfile
+    target: app
+  read_only: true
+  init: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  tmpfs:
+    - /tmp
+    - /var/www/html/storage:uid=33,gid=33,mode=0750
+  environment: &environment
+    APP_NAME: Mini CRM AI Ops
+    APP_ENV: local
+    APP_DEBUG: "false"
+    APP_KEY: ${DEMO_APP_KEY:?Set DEMO_APP_KEY in infra/demo/.env}
+    APP_URL: http://localhost:${DEMO_PORT:-8091}
+    LOG_CHANNEL: stderr
+    LOG_LEVEL: warning
+    DB_CONNECTION: pgsql
+    DB_HOST: db
+    DB_DATABASE: demo
+    DB_USERNAME: demo
+    DB_PASSWORD: ${DEMO_DB_PASSWORD:?Set DEMO_DB_PASSWORD in infra/demo/.env}
+    REDIS_CLIENT: phpredis
+    REDIS_HOST: redis
+    QUEUE_CONNECTION: redis
+    CACHE_STORE: redis
+    SESSION_DRIVER: database
+    SANCTUM_STATEFUL_DOMAINS: localhost:${DEMO_PORT:-8091},127.0.0.1:${DEMO_PORT:-8091}
+    DEMO_ENABLED: "true"
+    DEMO_PASSWORD: ${DEMO_PASSWORD:?Set DEMO_PASSWORD in infra/demo/.env}
+  depends_on:
+    db: {condition: service_healthy}
+    redis: {condition: service_healthy}
+
+services:
+  app:
+    <<: *app
+    command: [sh, -ec, 'mkdir -p storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs; exec php-fpm -F']
+    healthcheck:
+      test: [CMD, php, -r, 'exit(@fsockopen("127.0.0.1",9000) ? 0 : 1);']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  worker:
+    <<: *app
+    command: [sh, -ec, 'mkdir -p storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs; exec php artisan horizon']
+  scheduler:
+    <<: *app
+    command: [sh, -ec, 'mkdir -p storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs; exec php artisan schedule:work']
+  web:
+    image: mini-crm-ai-demo-web:local
+    build:
+      context: .
+      dockerfile: infra/demo/Dockerfile
+      target: web
+    ports: ["127.0.0.1:${DEMO_PORT:-8091}:8080"]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs: [/tmp]
+    depends_on:
+      app: {condition: service_healthy}
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, http://127.0.0.1:8080/api/ready]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  db:
+    image: postgres:17-alpine@sha256:266d3c257594e195b309ae9d1805e54c788f1d7b375f56bf6c367aac6c917e7b
+    environment:
+      POSTGRES_DB: demo
+      POSTGRES_USER: demo
+      POSTGRES_PASSWORD: ${DEMO_DB_PASSWORD:?Set DEMO_DB_PASSWORD}
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD-SHELL, 'PGPASSWORD="$$POSTGRES_PASSWORD" psql -w -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB" -Atqc "SELECT 1" >/dev/null']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  redis:
+    image: redis:7.4-alpine@sha256:c5d34a98396a4775e223c74e929162c35c5a2182901ba26b50ade939941ce14b
+    command: [redis-server, --save, "", --appendonly, "no"]
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  pgdata:

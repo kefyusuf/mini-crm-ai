@@ -1,0 +1,125 @@
+name: Application
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: application-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    outputs:
+      api: ${{ steps.paths.outputs.api }}
+      web: ${{ steps.paths.outputs.web }}
+      runtime: ${{ steps.paths.outputs.runtime }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: paths
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          git diff --name-only "$BASE" "$HEAD" > /tmp/changed-paths
+          {
+            echo "api=$(if grep -Eq '^(apps/api/|infra/|compose|\.github/workflows/application)' /tmp/changed-paths; then echo true; else echo false; fi)"
+            echo "web=$(if grep -Eq '^(apps/web/|infra/demo/|\.github/workflows/application)' /tmp/changed-paths; then echo true; else echo false; fi)"
+            echo "runtime=$(if grep -Eq '^(apps/|infra/demo/|compose.demo|\.dockerignore$|tests/demo/|\.github/workflows/application)' /tmp/changed-paths; then echo true; else echo false; fi)"
+          } >> "$GITHUB_OUTPUT"
+  api:
+    needs: changes
+    if: needs.changes.outputs.api == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: apps/api
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {persist-credentials: false}
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: '8.4'
+          extensions: bcmath, intl, mbstring, pcntl, pdo_sqlite, pdo_pgsql, redis
+          coverage: none
+          tools: composer:v2
+      - run: composer validate --strict --no-check-publish
+      - id: composer-cache
+        run: echo "path=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        if: runner.environment == 'github-hosted'
+        with:
+          path: ${{ steps.composer-cache.outputs.path }}
+          key: composer-${{ runner.os }}-${{ hashFiles('apps/api/composer.lock') }}
+      - run: composer install --no-interaction --prefer-dist --no-progress
+      - run: cp .env.example .env
+      - run: composer audit --locked
+      - run: vendor/bin/pint --test
+      - run: php artisan test
+        env:
+          APP_KEY: base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+  web:
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24.22.0'
+          cache: ${{ runner.environment == 'github-hosted' && 'npm' || '' }}
+          package-manager-cache: false
+          cache-dependency-path: apps/web/package-lock.json
+      - run: npm ci --ignore-scripts
+      - run: npm audit
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: web-${{ github.event.pull_request.head.sha }}
+          path: apps/web/dist
+          retention-days: 7
+          if-no-files-found: error
+  runtime:
+    needs: changes
+    if: needs.changes.outputs.runtime == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {persist-credentials: false}
+      - name: Isolated authenticated demo and restore drill
+        run: python3 tests/demo/verify_demo.py
+  result:
+    name: Application result
+    needs: [changes, api, web, runtime]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - env:
+          CHANGES: ${{ needs.changes.result }}
+          API: ${{ needs.api.result }}
+          WEB: ${{ needs.web.result }}
+          RUNTIME: ${{ needs.runtime.result }}
+        run: |
+          test "$CHANGES" = success
+          for result in "$API" "$WEB" "$RUNTIME"; do
+            case "$result" in success|skipped) ;; *) exit 1 ;; esac
+          done

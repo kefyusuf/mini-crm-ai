@@ -1,0 +1,11 @@
+**/node_modules
+**/vendor
+**/.env
+**/.env.*
+**/storage/logs/*
+**/storage/framework/*
+**/bootstrap/cache/*.php
+**/dist
+.git
+.worktrees
+graft

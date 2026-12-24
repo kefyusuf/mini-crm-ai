@@ -1,0 +1,42 @@
+# Secrets / local configuration
+.env
+.env.*
+!.env.example
+!.env.testing.example
+*.pem
+*.key
+!.gitattributes
+
+# Editor / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# PHP / Laravel generated state
+/apps/api/vendor/
+/apps/api/.phpunit.cache/
+/apps/api/bootstrap/cache/*.php
+/apps/api/storage/*.key
+/apps/api/storage/logs/*
+/apps/api/storage/framework/cache/*
+/apps/api/storage/framework/sessions/*
+/apps/api/storage/framework/views/*
+/apps/api/storage/framework/testing/*
+/apps/api/public/storage
+/apps/api/coverage/
+
+# JS / frontend generated state
+**/node_modules/
+**/dist/
+**/coverage/
+**/.vite/
+
+# Infrastructure / local data
+*.sqlite
+*.sqlite-journal
+*.log
+*.pid
+*.local
+infra/data/
+**/__pycache__/

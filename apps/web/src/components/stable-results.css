@@ -1,0 +1,83 @@
+.stable-results {
+  position: relative;
+  width: 100%;
+  isolation: isolate;
+}
+.stable-results--table { min-height: 420px; }
+.stable-results--picker { min-height: 258px; }
+.stable-results-content { transition: opacity .12s ease; }
+.stable-results[data-busy="true"] .stable-results-content {
+  opacity: .72;
+}
+.stable-results-skeleton {
+  display: grid;
+  gap: 13px;
+  padding: 24px 12px;
+}
+.stable-results-skeleton span {
+  display: block;
+  height: 35px;
+  border-radius: 7px;
+  background: linear-gradient(100deg, #e9eef3 15%, #f3f6f9 45%, #e9eef3 75%);
+  background-size: 200% 100%;
+  animation: stable-shimmer 1.4s ease-in-out infinite;
+}
+/* Covers only the results region, not the search input or filter controls. */
+.stable-results-progress {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100%;
+  border-radius: 10px;
+  background: rgba(248, 250, 252, .65);
+  pointer-events: none;
+}
+.stable-results-pill {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-width: 190px;
+  border: 1px solid #dbe5eb;
+  border-radius: 14px;
+  padding: 19px 24px;
+  background: #fff;
+  box-shadow: 0 8px 26px rgba(15, 44, 62, .11);
+  color: #315771;
+  font-size: 13px;
+  font-weight: 650;
+  text-align: center;
+}
+.stable-results-spinner {
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
+  border-radius: 50%;
+  border: 3px solid #bad4df;
+  border-top-color: #235f7b;
+  animation: stable-spin .75s linear infinite;
+}
+.stable-results-error-overlay {
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  padding: 56px 12px 12px;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 12px;
+  background: rgba(247, 250, 252, .91);
+  text-align: center;
+}
+.stable-results-error-overlay .form-error { max-width: 480px; }
+@keyframes stable-spin { to { transform: rotate(360deg); } }
+@keyframes stable-shimmer { to { background-position-x: -200%; } }
+@media (prefers-reduced-motion: reduce) {
+  .stable-results-spinner,
+  .stable-results-skeleton span { animation: none; }
+  .stable-results-content { transition: none; }
+}

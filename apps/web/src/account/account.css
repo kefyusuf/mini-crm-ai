@@ -1,0 +1,32 @@
+.account-password-form {
+  display: grid;
+  gap: 16px;
+  max-width: 500px;
+  border-top: 1px solid #e1e7ee;
+  margin-top: 24px;
+  padding-top: 24px;
+}
+.account-password-form h3 { margin: 0; font-size: 20px; }
+.account-password-note {
+  margin: 0;
+  font-size: 13px;
+  color: #657387;
+  line-height: 1.6;
+}
+.account-password-field-error { margin: 0; color: #a32739; font-size: 12px; }
+.account-password-form input[aria-invalid="true"] { border-color: #a32739; }
+.account-password-success {
+  margin: 0;
+  color: #155b3c;
+  background: #ecf8f1;
+  border: 1px solid #ccebd7;
+  padding: 12px 14px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+.account-password-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.account-profile-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+@media (max-width: 720px) {
+  .account-profile-actions { width: 100%; }
+  .account-profile-actions .secondary-button { flex: 1; }
+}
